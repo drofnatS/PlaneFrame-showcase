@@ -14,9 +14,9 @@ Under the frame it's a full-stack project:
 
 | The flight map | Plants app | Workouts app |
 |---|---|---|
-| [![Planes moving on the map, tapping one shows its model and airline](media/map-demo.webp)](media/map-demo.mp4) | [![Opening the plants app and watering a plant](media/plants-demo.webp)](media/plants-demo.mp4) | [![Logging a set with a suggested weight](media/workouts-demo.webp)](media/workouts-demo.mp4) |
+| ![An empty map, scanning an area so its planes appear, then tapping one to see its model and airline](media/map-demo.webp) | ![Opening the plants app and watering a plant](media/plants-demo.webp) | ![Logging a set with a suggested weight](media/workouts-demo.webp) |
 
-*Click a clip to watch the full-size video. Recorded in a browser at the frame's screen size (800×480), with made-up plant and workout data. Taps are shown as white circles.*
+*Recorded in a browser at the frame's screen size (800×480), with made-up plant and workout data. Taps are shown as white circles.*
 
 ## The flight map
 
@@ -34,6 +34,7 @@ What the frame shows most of the time.
 The Apps button in the corner opens full-screen apps over the map. The planes keep updating underneath, so the map is current when you go back to it. Each app is built for a small touchscreen first: big buttons, no typing where it can be avoided, and a QR code to use your phone as the keyboard when typing is needed.
 
 ### Plants
+
 - Every houseplant, coloured by state: needs water, due tomorrow, fine, or checked and still damp.
 - **Learns how often each plant actually needs water.** It starts from a care guide (the [Perenual](https://perenual.com/) API, or a simple Thirsty/Average/Dry choice) and moves towards your own pattern: a weighted average of your last six gaps, newest counted most, blended with the guide until there's enough history.
 - "Still damp" pushes the reminder back 3 days and teaches it a longer gap.
@@ -44,6 +45,7 @@ The Apps button in the corner opens full-screen apps over the map. The planes ke
 | ![Plant list](media/plants.webp) | ![One plant](media/plant.webp) |
 
 ### Workouts
+
 - One set at a time with big buttons, made for a touchscreen in the middle of a workout. "Next set" carries the weight over.
 - **Suggests the next weight and reps** from your last dated session and how long ago it was, shown beside the inputs with a "Use" button (never filled in for you). Based on published strength-training research (ACSM progression guidelines; studies on detraining such as Mujika & Padilla 2001, Bosquet et al. 2013 and Ogasawara et al. 2013):
   - *Double progression*: add reps up to the top of the range, then add about 5% weight and drop back to the bottom.
