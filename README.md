@@ -1,6 +1,6 @@
 # PlaneFrame
 
-**An interactive picture frame for your desk or shelf.** It's a Raspberry Pi 5 with a 7" touchscreen that stands on a desk or shelf like a photo frame. Most of the time it shows a live map of the planes flying nearby, gliding across the screen as they move. Tap a plane to see what it is and who flies it.
+**An interactive picture frame for your desk or shelf.** It's a Raspberry Pi 5 with a 7" touchscreen that stands like a photo frame. Most of the time it shows a live map of the planes flying nearby, gliding across the screen as they move. Tap a plane to see what it is and who flies it.
 
 Because it's a touchscreen that's always on, the frame also works as a small home hub. Tap the corner, and the same screen opens apps for everyday things: a plant tracker that learns when each houseplant needs water, and a gym logger that suggests your next weight and reps.
 
@@ -20,9 +20,7 @@ Under the frame it's a full-stack project:
 
 ## The flight map
 
-What the frame shows most of the time.
-
-- Planes within about 100 km, from the [OpenSky Network](https://opensky-network.org/) API, refreshed every 30 seconds and **animated smoothly** between updates rather than jumping.
+- Planes within about 100 km, from the [OpenSky Network](https://opensky-network.org/) API, refreshed every 30 seconds and animated smoothly between updates rather than jumping.
 - **Each plane drawn as its real type** (airliner, widebody, light aircraft, helicopter, glider, balloon…) and named by its model, e.g. *Boeing 787-9 Dreamliner · Virgin Atlantic · VIR156T*. OpenSky's live feed almost never says what type a plane is (in one check, 61 of 66 planes said "unknown"), so every plane is looked up in a local database built from OpenSky's public aircraft records and the ICAO aircraft type list.
 - Drag the map and a "Scan this area?" button appears. Where you leave the map is remembered for the next start.
 - If planes can't load (a wrong login, OpenSky's daily limit, no connection), a short notice on the map says why, and clears by itself once they're back.
