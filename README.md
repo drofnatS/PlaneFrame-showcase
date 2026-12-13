@@ -1,26 +1,37 @@
 # PlaneFrame
 
-A live flight-tracking map that runs full-screen on a Raspberry Pi 5 with a 7" touchscreen, plus two personal apps for the same screen: a houseplant watering tracker that learns each plant's schedule, and a gym logger that suggests the next weight and reps.
+**An interactive picture frame for your desk or shelf.** It's a Raspberry Pi 5 with a 7" touchscreen that stands on a desk or shelf like a photo frame. Most of the time it shows a live map of the planes flying nearby, gliding across the screen as they move. Tap a plane to see what it is and who flies it.
 
-It's a full-stack project: a Python/Flask backend that talks to several outside APIs, a data pipeline that turns a 600,000-aircraft public database into a fast local lookup, a touch-first front end, and the Linux setup that makes a bare Pi boot straight into the app and get onto Wi-Fi without a keyboard.
+Because it's a touchscreen that's always on, the frame also works as a small home hub. Tap the corner, and the same screen opens apps for everyday things: a plant tracker that learns when each houseplant needs water, and a gym logger that suggests your next weight and reps.
+
+Under the frame it's a full-stack project:
+- a Python/Flask backend that talks to several outside APIs
+- a data pipeline that turns a 600,000-aircraft public database into a fast local lookup
+- a touch-first front end sized for the frame's screen
+- the Linux setup that lets you plug it in anywhere, so it boots straight into the map and gets onto Wi-Fi with no keyboard
 
 > **About this repository:** this is a showcase of the project. The source code is kept in a private repository, and I'm happy to share it on request.
 
-| Live map | Plants | Workouts |
+| The flight map | Plants app | Workouts app |
 |---|---|---|
 | ![Planes moving on the map, tapping one shows its model and airline](media/map-demo.webp) | ![Opening the plants app and watering a plant](media/plants-demo.webp) | ![Logging a set with a suggested weight](media/workouts-demo.webp) |
 
-*Recorded in a browser at the Pi screen's size (800×480), with made-up plant and workout data. Taps are shown as white circles.*
+*Recorded in a browser at the frame's screen size (800×480), with made-up plant and workout data. Taps are shown as white circles.*
 
-## Features
+## The flight map
 
-### Live map
+What the frame shows most of the time.
+
 - Planes within about 100 km, from the [OpenSky Network](https://opensky-network.org/) API, refreshed every 30 seconds and **animated smoothly** between updates rather than jumping.
 - **Each plane drawn as its real type** (airliner, widebody, light aircraft, helicopter, glider, balloon…) and named by its model, e.g. *Boeing 787-9 Dreamliner · Virgin Atlantic · VIR156T*. OpenSky's live feed almost never says what type a plane is (in one check, 61 of 66 planes said "unknown"), so every plane is looked up in a local database built from OpenSky's public aircraft records and the ICAO aircraft type list.
 - Drag the map and a "Scan this area?" button appears. Where you leave the map is remembered for the next start.
 - If planes can't load (a wrong login, OpenSky's daily limit, no connection), a short notice on the map says why, and clears by itself once they're back.
 
 ![Map with a plane selected](media/map.webp)
+
+## Apps on the same screen
+
+The Apps button in the corner opens full-screen apps over the map. The planes keep updating underneath, so the map is current when you go back to it. Each app is built for a small touchscreen first: big buttons, no typing where it can be avoided, and a QR code to use your phone as the keyboard when typing is needed.
 
 ### Plants
 - Every houseplant, coloured by state: needs water, due tomorrow, fine, or checked and still damp.
@@ -44,18 +55,21 @@ It's a full-stack project: a Python/Flask backend that talks to several outside 
 |---|---|
 | ![A set with a suggestion](media/workout-set.webp) | ![History](media/workout-history.webp) |
 
-### Built for a screen with no keyboard
-- **Phone as keyboard:** screens that need typing show a QR code on the Pi; scan it and type on your phone.
+## Made to sit on a shelf
+
+A picture frame has no keyboard or mouse, and it gets moved, unplugged and plugged back in. So:
+- **It boots straight into the map.** A systemd service runs the server, and a desktop autostart opens Chromium full-screen in kiosk mode once the server answers.
+- **Your phone is the keyboard:** screens that need typing show a QR code on the frame; scan it and type on your phone.
 - **Wi-Fi setup from a phone:** if the Pi can't get online for 90 seconds (e.g. at a new house), it starts its own hotspot. The touchscreen shows a QR code to join it and another to open a setup page. Pick your Wi-Fi on the phone, and the Pi joins it through NetworkManager. A wrong password brings the hotspot back with the reason. If nobody uses the hotspot for 5 minutes, the Pi tries the saved Wi-Fi again, in case the router was just slow after a power cut.
-- Boots straight into the app: a systemd service runs the server, and a desktop autostart opens Chromium in kiosk mode once the server answers.
+- **Unplugging it is safe.** Saved data survives the power being pulled mid-save (see the design decisions below).
 
 ## How it fits together
 
 ```mermaid
 flowchart LR
-  subgraph Pi["Raspberry Pi 5"]
+  subgraph Pi["The frame: Raspberry Pi 5"]
     direction TB
-    K["Chromium kiosk<br/>(touchscreen)"] --> F
+    K["Chromium kiosk<br/>(the frame's touchscreen)"] --> F
     F["Flask server<br/>app.py"]
     F --> P["planes.py<br/>OpenSky client"]
     F --> A["aircraft_db.py<br/>SQLite lookup"]
@@ -84,7 +98,7 @@ flowchart LR
 ### Some decisions
 - **Offline aircraft database instead of a live lookup API.** The map shows 50–100 planes every 30 seconds, and free lookup APIs are rate-limited. A one-off 100 MB download gives instant lookups with no limit. The database's manufacturer codes turned out to be unreliable (they credited most Cessna 182s to "Wren"), so names come from the manufacturer name instead.
 - **Plain JSON files, not a database, for personal data.** One person, small documents, easy to back up and read. The data folder is gitignored, so updating the Pi with `git pull` never touches it.
-- **Built to survive the power being pulled.** A Pi on a shelf gets unplugged. Saves go to a temporary file, are flushed to the SD card, then swapped in, and the previous version is kept as a backup. If a file is ever damaged anyway, the app falls back to the backup.
+- **Built to survive the power being pulled.** A frame on a shelf gets unplugged. Saves go to a temporary file, are flushed to the SD card, then swapped in, and the previous version is kept as a backup. If a file is ever damaged anyway, the app falls back to the backup.
 - **Suggestions are shown, never prefilled.** A suggestion you have to accept stops the app quietly deciding for you.
 - **Secrets stay out of Git.** API keys live in a gitignored settings file or environment variables.
 - **Made for a home network.** There's no login: anyone on the same Wi-Fi can use it, which is what lets a phone act as the keyboard. It isn't meant to be exposed to the internet.
