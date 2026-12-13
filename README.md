@@ -1,0 +1,107 @@
+# PlaneFrame
+
+A live flight-tracking map that runs full-screen on a Raspberry Pi 5 with a 7" touchscreen, plus two personal apps for the same screen: a houseplant watering tracker that learns each plant's schedule, and a gym logger that suggests the next weight and reps.
+
+It's a full-stack project: a Python/Flask backend that talks to several outside APIs, a data pipeline that turns a 600,000-aircraft public database into a fast local lookup, a touch-first front end, and the Linux setup that makes a bare Pi boot straight into the app and get onto Wi-Fi without a keyboard.
+
+> **About this repository:** this is a showcase of the project. The source code is kept in a private repository, and I'm happy to share it on request.
+
+| Live map | Plants | Workouts |
+|---|---|---|
+| ![Planes moving on the map, tapping one shows its model and airline](media/map-demo.webp) | ![Opening the plants app and watering a plant](media/plants-demo.webp) | ![Logging a set with a suggested weight](media/workouts-demo.webp) |
+
+*Recorded in a browser at the Pi screen's size (800×480), with made-up plant and workout data. Taps are shown as white circles.*
+
+## Features
+
+### Live map
+- Planes within about 100 km, from the [OpenSky Network](https://opensky-network.org/) API, refreshed every 30 seconds and **animated smoothly** between updates rather than jumping.
+- **Each plane drawn as its real type** (airliner, widebody, light aircraft, helicopter, glider, balloon…) and named by its model, e.g. *Boeing 787-9 Dreamliner · Virgin Atlantic · VIR156T*. OpenSky's live feed almost never says what type a plane is (in one check, 61 of 66 planes said "unknown"), so every plane is looked up in a local database built from OpenSky's public aircraft records and the ICAO aircraft type list.
+- Drag the map and a "Scan this area?" button appears. Where you leave the map is remembered for the next start.
+- If planes can't load (a wrong login, OpenSky's daily limit, no connection), a short notice on the map says why, and clears by itself once they're back.
+
+![Map with a plane selected](media/map.webp)
+
+### Plants
+- Every houseplant, coloured by state: needs water, due tomorrow, fine, or checked and still damp.
+- **Learns how often each plant actually needs water.** It starts from a care guide (the [Perenual](https://perenual.com/) API, or a simple Thirsty/Average/Dry choice) and moves towards your own pattern: a weighted average of your last six gaps, newest counted most, blended with the guide until there's enough history.
+- "Still damp" pushes the reminder back 3 days and teaches it a longer gap.
+- **Seasons:** a plant needs water roughly twice as often in summer as in winter, but a schedule that only learns from you can only stretch, never shrink. So from February to July it asks about 15% early: water then, and it learns the shorter gap; still damp, and it pushes back out. I picked the rule by simulating a year of plants whose water use follows UK daylight. It cut the days a plant sat dry from about 55 to about 25 a year.
+
+| | |
+|---|---|
+| ![Plant list](media/plants.webp) | ![One plant](media/plant.webp) |
+
+### Workouts
+- One set at a time with big buttons, made for a touchscreen in the middle of a workout. "Next set" carries the weight over.
+- **Suggests the next weight and reps** from your last dated session and how long ago it was, shown beside the inputs with a "Use" button (never filled in for you). Based on published strength-training research (ACSM progression guidelines; studies on detraining such as Mujika & Padilla 2001, Bosquet et al. 2013 and Ogasawara et al. 2013):
+  - *Double progression*: add reps up to the top of the range, then add about 5% weight and drop back to the bottom.
+  - Rounded to what you can actually load, since the step size depends on the weight.
+  - Two to four weeks off: repeat last time. Longer breaks start lighter, worked out from an estimated one-rep max (Epley formula).
+- History with a trend line per exercise.
+
+| | |
+|---|---|
+| ![A set with a suggestion](media/workout-set.webp) | ![History](media/workout-history.webp) |
+
+### Built for a screen with no keyboard
+- **Phone as keyboard:** screens that need typing show a QR code on the Pi; scan it and type on your phone.
+- **Wi-Fi setup from a phone:** if the Pi can't get online for 90 seconds (e.g. at a new house), it starts its own hotspot. The touchscreen shows a QR code to join it and another to open a setup page. Pick your Wi-Fi on the phone, and the Pi joins it through NetworkManager. A wrong password brings the hotspot back with the reason. If nobody uses the hotspot for 5 minutes, the Pi tries the saved Wi-Fi again, in case the router was just slow after a power cut.
+- Boots straight into the app: a systemd service runs the server, and a desktop autostart opens Chromium in kiosk mode once the server answers.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  subgraph Pi["Raspberry Pi 5"]
+    direction TB
+    K["Chromium kiosk<br/>(touchscreen)"] --> F
+    F["Flask server<br/>app.py"]
+    F --> P["planes.py<br/>OpenSky client"]
+    F --> A["aircraft_db.py<br/>SQLite lookup"]
+    F --> S["storage.py<br/>JSON files in data/"]
+    F --> W["wifisetup.py<br/>nmcli hotspot"]
+    F --> C["plantcare.py"]
+  end
+  Phone["Phone<br/>(QR code)"] --> F
+  P --> O[("OpenSky API<br/>OAuth2")]
+  C --> PE[("Perenual API")]
+  C --> WK[("Wikipedia<br/>plant photos")]
+  B["Build step<br/>python aircraft_db.py"] -->|"600k aircraft +<br/>ICAO type list"| DB[("data/aircraft.db")]
+  A --> DB
+```
+
+| Part | What it does |
+|---|---|
+| `app.py` | Flask server: the pages and a small JSON API (`/api/planes`, `/api/location`, `/api/data/<name>`, `/api/wifi/*`, plant search). |
+| `planes.py` | OpenSky login (OAuth2 client credentials), the search box around the map centre, saved location, and plain-English errors for the map. |
+| `aircraft_db.py` | Downloads OpenSky's aircraft database and the ICAO type list, builds a 38 MB SQLite file, and turns an aircraft's ID into an icon, model name, airline and registration. |
+| `storage.py` | Saves app data as JSON. |
+| `wifisetup.py` | The Wi-Fi setup state machine (searching → hotspot → connecting → connected), with a fake backend for trying it on a PC. |
+| `plantcare.py` | Plant search and care baselines from Perenual, photos from Wikipedia, both cached. |
+| `static/` | The front end, plain JavaScript and [Leaflet](https://leafletjs.com/). The maths (watering schedule, workout suggestions) lives in its own files so it can be tested. |
+
+### Some decisions
+- **Offline aircraft database instead of a live lookup API.** The map shows 50–100 planes every 30 seconds, and free lookup APIs are rate-limited. A one-off 100 MB download gives instant lookups with no limit. The database's manufacturer codes turned out to be unreliable (they credited most Cessna 182s to "Wren"), so names come from the manufacturer name instead.
+- **Plain JSON files, not a database, for personal data.** One person, small documents, easy to back up and read. The data folder is gitignored, so updating the Pi with `git pull` never touches it.
+- **Built to survive the power being pulled.** A Pi on a shelf gets unplugged. Saves go to a temporary file, are flushed to the SD card, then swapped in, and the previous version is kept as a backup. If a file is ever damaged anyway, the app falls back to the backup.
+- **Suggestions are shown, never prefilled.** A suggestion you have to accept stops the app quietly deciding for you.
+- **Secrets stay out of Git.** API keys live in a gitignored settings file or environment variables.
+- **Made for a home network.** There's no login: anyone on the same Wi-Fi can use it, which is what lets a phone act as the keyboard. It isn't meant to be exposed to the internet.
+
+## Tests
+
+49 automated tests, run on every push with GitHub Actions: 31 in Python (`unittest`) and 18 in JavaScript (Node's built-in test runner).
+
+- **Server:** saving and backing up data, falling back to the backup when a file is damaged, refusing unknown files and bad input, first-run setup never overwriting real data, clear errors when OpenSky fails.
+- **Planes:** filtering OpenSky results, an area with no planes, the search box, where the login comes from (OpenSky itself is faked).
+- **Aircraft lookups:** icons and names from a small test database, airline from the callsign, still working with no database.
+- **Wi-Fi setup:** the whole connect / wrong password / hotspot flow against a fake NetworkManager.
+- **Watering schedule:** learning from gaps, the February–July rule and its edges, and that watering when asked shortens the gap while "Still damp" lengthens it.
+- **Workout suggestions:** each progression rule, break lengths, rounding, and no suggestion without a dated session.
+
+## Credits
+- Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, drawn with [Leaflet](https://leafletjs.com/).
+- Live flights and the aircraft database from [The OpenSky Network](https://opensky-network.org/).
+- Plant care data from [Perenual](https://perenual.com/), plant photos from Wikipedia.
+- Font: [Jost](https://github.com/indestructible-type/Jost) by indestructible type*, under the SIL Open Font Licence.
