@@ -10,7 +10,7 @@ Under the frame it's a full-stack project:
 - a touch-first front end sized for the frame's screen
 - the Linux setup that lets you plug it in anywhere, so it boots straight into the map and gets onto Wi-Fi with no keyboard
 
-> **About this repository:** this is a showcase of the project. The source code is kept in a private repository, and I'm happy to share it on request.
+> **About this repository:** this is a showcase of the project. The source code is kept in a private repository, and I'm happy to share it on request: [get in touch through my website](https://stanstanford.com/#contact).
 
 | The flight map | Plants app | Workouts app |
 |---|---|---|
