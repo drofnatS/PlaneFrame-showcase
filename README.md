@@ -14,7 +14,7 @@ Under the frame it's a full-stack project:
 
 | The flight map | Plants app | Workouts app |
 |---|---|---|
-| ![An empty map, scanning an area so its planes appear, then tapping one to see its model and airline](media/map-demo.webp) | ![Opening the plants app and watering a plant](media/plants-demo.webp) | ![Logging a set with a suggested weight](media/workouts-demo.webp) |
+| ![Moving the map to a new area and scanning it so its planes appear, then tapping one to see its model and airline](media/map-demo.webp) | ![Opening the plants app and watering a plant](media/plants-demo.webp) | ![Logging a set with a suggested weight](media/workouts-demo.webp) |
 
 *Recorded in a browser at the frame's screen size (800×480), with made-up plant and workout data. Taps are shown as white circles.*
 
