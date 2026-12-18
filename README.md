@@ -4,6 +4,8 @@
 
 Because it's a touchscreen that's always on, the frame also works as a small home hub. Tap the corner, and the same screen opens apps for everyday things: a plant tracker that learns when each houseplant needs water, and a gym logger that suggests your next weight and reps.
 
+**See it live: [stanstanford.com/planeframe](https://stanstanford.com/planeframe/)** shows what the frame's map is showing now, with stats on the planes it has seen.
+
 Under the frame it's a full-stack project:
 - a Python/Flask backend that talks to several outside APIs
 - a data pipeline that turns a 600,000-aircraft public database into a fast local lookup
@@ -26,6 +28,25 @@ Under the frame it's a full-stack project:
 - If planes can't load (a wrong login, OpenSky's daily limit, no connection), a short notice on the map says why, and clears by itself once they're back.
 
 ![Map with a plane selected](media/map.webp)
+
+## See it live
+
+Open [stanstanford.com/planeframe](https://stanstanford.com/planeframe/) on a phone or computer. There's nothing to install or sign in to.
+
+- The map moves like the one on the frame, and tapping a plane shows its model, airline, height and speed. You can look around, but only the frame itself can scan a new area.
+- Beside the map (below it on a phone) are stats on every plane the frame has scanned: most seen, fastest, closest, highest, rarest type and more. Filter them by today, the last 7 days, private, military, or within 10 miles.
+- If the frame is switched off, the page says it's offline and the stats stay up.
+
+### How the data gets there
+
+The Pi sends data out to the website. Nothing connects in to the Pi.
+
+1. The frame fetches planes from OpenSky every 30 seconds, as it does for its own screen.
+2. After each fetch, the Pi uploads the planes to the website over HTTPS as a small JSON file. Every 5 minutes it also uploads the stats, one file for each choice of filters, skipping any that haven't changed.
+3. A short PHP script on the website checks the upload's secret key against a stored hash. It only accepts a fixed list of file names, and each file is swapped in whole, so a visitor never reads half of one.
+4. The page checks for new planes every 10 seconds and moves them smoothly between updates.
+
+Visitors only ever read those files. The Pi isn't open to the internet, and a thousand visitors use no more of the OpenSky allowance than one. Uploads run in the background, so a slow website never holds up the frame's own map.
 
 ## Apps on the same screen
 
@@ -76,9 +97,14 @@ flowchart LR
     F --> S["storage.py<br/>JSON files in data/"]
     F --> W["wifisetup.py<br/>nmcli hotspot"]
     F --> C["plantcare.py"]
+    F --> PS["planestats.py<br/>SQLite records"]
+    F --> WP["webpush.py<br/>uploads"]
+    PS --> WP
   end
   Phone["Phone<br/>(QR code)"] --> F
   P --> O[("OpenSky API<br/>OAuth2")]
+  WP -->|"planes + stats<br/>(HTTPS, secret key)"| WEB[("Website<br/>receive.php")]
+  V["Visitors"] -->|"read only"| WEB
   C --> PE[("Perenual API")]
   C --> WK[("Wikipedia<br/>plant photos")]
   B["Build step<br/>python aircraft_db.py"] -->|"600k aircraft +<br/>ICAO type list"| DB[("data/aircraft.db")]
@@ -90,6 +116,9 @@ flowchart LR
 | `app.py` | Flask server: the pages and a small JSON API (`/api/planes`, `/api/location`, `/api/data/<name>`, `/api/wifi/*`, plant search). |
 | `planes.py` | OpenSky login (OAuth2 client credentials), the search box around the map centre, saved location, and plain-English errors for the map. |
 | `aircraft_db.py` | Downloads OpenSky's aircraft database and the ICAO type list, builds a 38 MB SQLite file, and turns an aircraft's ID into an icon, model name, airline and registration. |
+| `planestats.py` | Records every plane the map fetches in SQLite, one row per visit with its best readings, and works out the stats and filters. |
+| `webpush.py` | Uploads the planes and stats to the website in the background. |
+| `web/` | The public page and `receive.php`, which checks and saves the uploads. A build script packs them with the frame's own map and stats files, so both look the same. |
 | `storage.py` | Saves app data as JSON. |
 | `wifisetup.py` | The Wi-Fi setup state machine (searching → hotspot → connecting → connected), with a fake backend for trying it on a PC. |
 | `plantcare.py` | Plant search and care baselines from Perenual, photos from Wikipedia, both cached. |
@@ -101,15 +130,18 @@ flowchart LR
 - **Built to survive the power being pulled.** A frame on a shelf gets unplugged. Saves go to a temporary file, are flushed to the SD card, then swapped in, and the previous version is kept as a backup. If a file is ever damaged anyway, the app falls back to the backup.
 - **Suggestions are shown, never prefilled.** A suggestion you have to accept stops the app quietly deciding for you.
 - **Secrets stay out of Git.** API keys live in a gitignored settings file or environment variables.
-- **Made for a home network.** There's no login: anyone on the same Wi-Fi can use it, which is what lets a phone act as the keyboard. It isn't meant to be exposed to the internet.
+- **The Pi uploads, rather than visitors connecting in.** A tunnel to the Pi would have been less code, but it would put a home device on the internet and let visitors use up the OpenSky limit.
+- **Made for a home network.** There's no login: anyone on the same Wi-Fi can use it, which is what lets a phone act as the keyboard. It isn't meant to be exposed to the internet, which is why the public page is a separate, read-only copy.
 
 ## Tests
 
-49 automated tests, run on every push with GitHub Actions: 31 in Python (`unittest`) and 18 in JavaScript (Node's built-in test runner).
+76 automated tests, run on every push with GitHub Actions: 58 in Python (`unittest`) and 18 in JavaScript (Node's built-in test runner).
 
 - **Server:** saving and backing up data, falling back to the backup when a file is damaged, refusing unknown files and bad input, first-run setup never overwriting real data, clear errors when OpenSky fails.
 - **Planes:** filtering OpenSky results, an area with no planes, the search box, where the login comes from (OpenSky itself is faked).
 - **Aircraft lookups:** icons and names from a small test database, airline from the callsign, still working with no database.
+- **Plane stats:** counting visits, records, distances, every filter and combinations of them, ignoring impossible readings.
+- **Web page:** what gets uploaded and when, carrying on after the website fails, and the key never ending up in the page's files.
 - **Wi-Fi setup:** the whole connect / wrong password / hotspot flow against a fake NetworkManager.
 - **Watering schedule:** learning from gaps, the February–July rule and its edges, and that watering when asked shortens the gap while "Still damp" lengthens it.
 - **Workout suggestions:** each progression rule, break lengths, rounding, and no suggestion without a dated session.
